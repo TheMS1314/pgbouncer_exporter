@@ -1,0 +1,132 @@
+diff --git a/collector.go b/collector.go
+index a9c166f..5ea6078 100644
+--- a/collector.go
++++ b/collector.go
+@@ -64,9 +64,9 @@ var (
+ 			"query_count":             {GAUGE, "queries_per_second", 1, "Average queries per second"},
+ 			"bytes_received":          {GAUGE, "received_bytes_per_second", 1, "Average received bytes per second"},
+ 			"bytes_sent":              {GAUGE, "sent_bytes_per_second", 1, "Average sent bytes per second"},
+-			"xact_time":               {GAUGE, "server_in_transaction_seconds_per_second", 1e-6, "Average seconds spent in transaction per second"},
+-			"query_time":              {GAUGE, "queries_duration_seconds_per_second", 1e-6, "Average seconds spent executing queries per second"},
+-			"wait_time":               {GAUGE, "client_wait_seconds_per_second", 1e-6, "Average seconds spent waiting for a server per second"},
++			"xact_time":               {GAUGE, "server_in_transaction_seconds_per_second", 1e-6, "Mean duration per transaction in seconds"},
++			"query_time":              {GAUGE, "queries_duration_seconds_per_second", 1e-6, "Mean duration per query in seconds"},
++			"wait_time":               {GAUGE, "client_wait_seconds_per_second", 1e-6, "Mean wait per server assignment in seconds"},
+ 			"server_assignment_count": {GAUGE, "server_assignments_per_second", 1, "Average server assignments per second"},
+ 			"client_parse_count":      {GAUGE, "client_parses_per_second", 1, "Average client Parse messages per second"},
+ 			"server_parse_count":      {GAUGE, "server_parses_per_second", 1, "Average server Parse messages per second"},
+@@ -505,6 +505,19 @@ func queryNamespaceMapping(ch chan<- prometheus.Metric, db *sql.DB, namespace st
+ 		columnIdx[n] = i
+ 	}
+ 
++	// SHOW STATS_AVERAGES prefixes only the prepared-statement columns.
++	// Keep support for unprefixed layouts and emit each series only once.
++	if namespace == "stats_averages" {
++		for _, name := range []string{"client_parse_count", "server_parse_count", "bind_count"} {
++			if i, ok := columnIdx["avg_"+name]; ok {
++				if other, exists := columnIdx[name]; exists {
++					columnNames[other] = "" // Ignore the duplicate alias.
++				}
++				columnNames[i] = name
++			}
++		}
++	}
++
+ 	var columnData = make([]interface{}, len(columnNames))
+ 	var scanArgs = make([]interface{}, len(columnNames))
+ 	for i := range columnData {
+diff --git a/collector_test.go b/collector_test.go
+index 999756a..2eef4de 100644
+--- a/collector_test.go
++++ b/collector_test.go
+@@ -168,7 +168,7 @@ func TestQueryShowStats(t *testing.T) {
+ }
+ 
+ func TestQueryShowStatsAverages(t *testing.T) {
+-	// columns are listed in the order PgBouncer SHOW STATS_AVERAGES exposes them
++	// Exercise the unprefixed layout. TestPreparedStatementRateColumns covers PgBouncer aliases.
+ 	rows := sqlmock.NewRows([]string{"database",
+ 		"xact_count", "query_count", "server_assignment_count", "bytes_received", "bytes_sent",
+ 		"xact_time", "query_time", "wait_time", "client_parse_count", "server_parse_count", "bind_count"}).
+@@ -176,7 +176,7 @@ func TestQueryShowStatsAverages(t *testing.T) {
+ 
+ 	// expected metrics are returned in the same order as the columns (skipping label columns)
+ 	// Order matches: xact_count, query_count, server_assignment_count, bytes_received, bytes_sent, xact_time, query_time, wait_time, client_parse_count, server_parse_count, bind_count
+-	// Note: these are GAUGE types since they represent rates (per second)
++	// Gauges include rates and mean durations per operation.
+ 	expected := []MetricResult{
+ 		{labels: labelMap{"database": "pg0"}, metricType: dto.MetricType_GAUGE, value: 15.5},    // xact_count
+ 		{labels: labelMap{"database": "pg0"}, metricType: dto.MetricType_GAUGE, value: 42.3},    // query_count
+diff --git a/prepared_test.go b/prepared_test.go
+new file mode 100644
+index 0000000..4ed9614
+--- /dev/null
++++ b/prepared_test.go
+@@ -0,0 +1,67 @@
++package main
++
++import (
++	"database/sql/driver"
++	"github.com/DATA-DOG/go-sqlmock"
++	"github.com/prometheus/client_golang/prometheus"
++	dto "github.com/prometheus/client_model/go"
++	"log/slog"
++	"strings"
++	"testing"
++)
++
++func TestPreparedStatementRateColumns(t *testing.T) {
++	for _, tc := range []struct {
++		name    string
++		columns []string
++		values  []int64
++	}{
++		{"pgbouncer", []string{"avg_client_parse_count", "avg_server_parse_count", "avg_bind_count"}, []int64{7, 3, 42}},
++		{"legacy", []string{"server_parse_count", "bind_count", "client_parse_count"}, []int64{3, 42, 7}},
++		{"both", []string{"bind_count", "avg_client_parse_count", "avg_server_parse_count", "avg_bind_count", "server_parse_count", "client_parse_count"}, []int64{99, 7, 3, 42, 98, 97}},
++		{"mixed", []string{"avg_bind_count", "client_parse_count", "server_parse_count", "avg_future_count"}, []int64{42, 7, 3, 62}},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			db, m, err := sqlmock.New()
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer db.Close()
++			rows := sqlmock.NewRows(append([]string{"database"}, tc.columns...))
++			vals := []driver.Value{"lab"}
++			for _, v := range tc.values {
++				vals = append(vals, v)
++			}
++			rows.AddRow(vals...)
++			m.ExpectQuery("SHOW stats_averages;").WillReturnRows(rows)
++			ch := make(chan prometheus.Metric, 16)
++			log := slog.Default()
++			errs, err := queryNamespaceMapping(ch, db, "stats_averages", makeDescMap(metricMaps, namespace, log)["stats_averages"], log)
++			if err != nil || len(errs) != 0 {
++				t.Fatalf("%v %v", err, errs)
++			}
++			close(ch)
++			want := map[string]float64{"client_parses_per_second": 7, "server_parses_per_second": 3, "binds_per_second": 42}
++			for metric := range ch {
++				r := readMetric(metric)
++				found := false
++				for name, v := range want {
++					if strings.Contains(metric.Desc().String(), "pgbouncer_stats_averages_"+name+"\"") {
++						if r.value != v || r.metricType != dto.MetricType_GAUGE || r.labels["database"] != "lab" {
++							t.Errorf("%s got %+v", name, r)
++						}
++						delete(want, name)
++						found = true
++						break
++					}
++				}
++				if !found {
++					t.Errorf("unexpected or duplicate metric %s", metric.Desc())
++				}
++			}
++			if len(want) > 0 {
++				t.Errorf("missing metrics %v", want)
++			}
++		})
++	}
++}

@@ -1,0 +1,2 @@
+124 60 paired scrapes, 180 missing rates restored, 5220 binds, range 30.0 452.0
+126 60 paired scrapes, 180 missing rates restored, 5220 binds, range 30.0 468.0
