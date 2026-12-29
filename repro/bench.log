@@ -1,0 +1,90 @@
+exporter 1
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	    172303 ns/op	   11711 B/op	     150 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   5361145 ns/op	   33376 B/op	     160 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.401s
+fixed 1
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	     99102 ns/op	   14199 B/op	     192 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   7154405 ns/op	   32100 B/op	     201 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.423s
+fixed 2
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	    166491 ns/op	   14267 B/op	     193 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   4575109 ns/op	   28394 B/op	     200 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.285s
+exporter 2
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	     72893 ns/op	   12946 B/op	     150 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   4084253 ns/op	   34694 B/op	     161 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.269s
+exporter 3
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	    126373 ns/op	   11762 B/op	     151 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   4544373 ns/op	   27080 B/op	     158 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.360s
+fixed 3
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	    107668 ns/op	   15628 B/op	     193 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   5034165 ns/op	   30852 B/op	     201 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.289s
+fixed 4
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	     86113 ns/op	   15422 B/op	     192 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   4846298 ns/op	   31105 B/op	     201 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.291s
+exporter 4
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	    179185 ns/op	   13020 B/op	     151 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   3661913 ns/op	   25950 B/op	     158 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.243s
+exporter 5
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	    170132 ns/op	   13151 B/op	     151 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   4060933 ns/op	   34622 B/op	     160 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.278s
+fixed 5
+goos: linux
+goarch: amd64
+pkg: github.com/prometheus-community/pgbouncer_exporter
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkWaitSnapshot/100-2         	      30	    271277 ns/op	   15546 B/op	     193 allocs/op
+BenchmarkWaitSnapshot/10000-2       	      30	   5601904 ns/op	   25690 B/op	     199 allocs/op
+PASS
+ok  	github.com/prometheus-community/pgbouncer_exporter	0.372s

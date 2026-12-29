@@ -1,0 +1,4 @@
+100 exporter median ns/op, B/op, allocs/op 170132 12946 151 ns/op samples [172303, 72893, 126373, 179185, 170132]
+100 fixed median ns/op, B/op, allocs/op 107668 15422 193 ns/op samples [99102, 166491, 107668, 86113, 271277]
+10000 exporter median ns/op, B/op, allocs/op 4084253 33376 160 ns/op samples [5361145, 4084253, 4544373, 3661913, 4060933]
+10000 fixed median ns/op, B/op, allocs/op 5034165 30852 201 ns/op samples [7154405, 4575109, 5034165, 4846298, 5601904]

@@ -1,0 +1,8 @@
+run 1 last queued us 562956.0 5566759.0
+run 2 last queued us 577383.0 6588270.0
+run 3 last queued us 152781.0 8158804.0
+pairs 144 confirmed >=1s 121 baseline misses 121 confirmed >=2s 100 patched hits 100 baseline reversals 19
+largest fall (us,run,row,old_prior,old_now,lower,upper,new_now) (890812.0, 3, 47, 917446.0, 26634.0, 8020957, 8051238, 8036312.0)
+cadence 0 bounds us 260236 281408 old us 264550.0 new us 270854.0
+cadence 15 bounds us 15265676 15297715 old us 275444.0 new us 15283460.0
+cadence 30 bounds us 30267922 30301779 old us 272503.0 new us 30284252.0
