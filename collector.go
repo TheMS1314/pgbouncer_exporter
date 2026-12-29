@@ -155,7 +155,12 @@ var (
 	)
 	clientSnapshotAvgWaitMicrosecondsDesc = prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, "client_snapshot", "avg_wait_microseconds"),
-		"Snapshot average wait time for client connections in microseconds (unreliable, may change between scrapes)",
+		"Snapshot average of SHOW CLIENTS wait and wait_us in microseconds across all clients, including active queries",
+		[]string{"database", "user", "application_name"}, nil,
+	)
+	clientSnapshotMaxQueueWaitDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, "client_snapshot", "max_queue_wait_seconds"),
+		"Longest current SHOW CLIENTS wait in seconds among clients in state waiting, zero if none",
 		[]string{"database", "user", "application_name"}, nil,
 	)
 	serverSnapshotCountDesc = prometheus.NewDesc(
@@ -291,6 +296,8 @@ func queryShowClientsSnapshot(ch chan<- prometheus.Metric, db *sql.DB, logger *s
 	databaseIdx, hasDatabase := columnIdx["database"]
 	userIdx, hasUser := columnIdx["user"]
 	appNameIdx, hasAppName := columnIdx["application_name"]
+	stateIdx, hasState := columnIdx["state"]
+	waitIdx, hasWait := columnIdx["wait"]
 	waitUsIdx, hasWaitUs := columnIdx["wait_us"]
 	if !hasDatabase || !hasUser || !hasAppName || !hasWaitUs {
 		return []error{}, fmt.Errorf("SHOW CLIENTS missing required columns (database, user, application_name, or wait_us)")
@@ -304,7 +311,11 @@ func queryShowClientsSnapshot(ch chan<- prometheus.Metric, db *sql.DB, logger *s
 	}
 
 	// Track per-app metrics with composite key
-	stats := make(map[SnapshotLabelKey]*SnapshotMetrics)
+	type clientStats struct {
+		SnapshotMetrics
+		maxQueueWaitUs float64
+	}
+	stats := make(map[SnapshotLabelKey]*clientStats)
 	nonfatalErrors := []error{}
 
 	for rows.Next() {
@@ -331,10 +342,18 @@ func queryShowClientsSnapshot(ch chan<- prometheus.Metric, db *sql.DB, logger *s
 			appName = "unknown"
 		}
 
-		// Extract wait_us
+		// SHOW CLIENTS splits elapsed time into whole seconds and a microsecond remainder.
 		waitUs, ok := dbToFloat64(columnData[waitUsIdx], 1.0)
 		if !ok || math.IsNaN(waitUs) {
 			waitUs = 0.0
+		}
+
+		// Some result sets only expose wait_us. Keep the previous behavior there.
+		if hasWait {
+			secondsUs, valid := dbToFloat64(columnData[waitIdx], 1e6)
+			if valid && !math.IsNaN(secondsUs) && !math.IsInf(secondsUs, 0) {
+				waitUs += secondsUs
+			}
 		}
 
 		// Create composite key and update stats
@@ -344,10 +363,15 @@ func queryShowClientsSnapshot(ch chan<- prometheus.Metric, db *sql.DB, logger *s
 			applicationName: appName,
 		}
 		if _, exists := stats[key]; !exists {
-			stats[key] = &SnapshotMetrics{}
+			stats[key] = &clientStats{}
 		}
 		stats[key].count++
 		stats[key].totalWaitUs += waitUs
+		if hasState && hasWait {
+			if state, _ := dbToString(columnData[stateIdx]); state == "waiting" {
+				stats[key].maxQueueWaitUs = math.Max(stats[key].maxQueueWaitUs, waitUs)
+			}
+		}
 	}
 
 	if err := rows.Err(); err != nil {
@@ -365,6 +389,13 @@ func queryShowClientsSnapshot(ch chan<- prometheus.Metric, db *sql.DB, logger *s
 			key.user,
 			key.applicationName,
 		)
+
+		if hasState && hasWait {
+			ch <- prometheus.MustNewConstMetric(
+				clientSnapshotMaxQueueWaitDesc, prometheus.GaugeValue,
+				metrics.maxQueueWaitUs/1e6, key.database, key.user, key.applicationName,
+			)
+		}
 
 		// Average wait time per combination (in microseconds)
 		avgWaitUs := 0.0
